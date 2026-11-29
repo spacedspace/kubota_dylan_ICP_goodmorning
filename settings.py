@@ -2,7 +2,7 @@ import pygame as pg
 
 WIDTH = 1024
 HEIGHT = 768
-TITLE =  "w game"
+TITLE =  "Trials"
 TILESIZE = 32
 FPS = 30
 

@@ -69,6 +69,7 @@ class Player(Sprite):
         self.dashing = False
         self.has_no_grav = False
         self.has_block_break = False
+        self.spawn_pos = vec(self.pos)
 
 
     def get_keys(self):
@@ -118,15 +119,11 @@ class Player(Sprite):
         if self.has_dash:
             if self.vel.x < 0:
                 self.vel.x -= 25
-                print("You used dash!")
             elif self.vel.x > 0:
                 self.vel.x += 25
-                print("You used dash!")
             else:
                 print("You just wasted your dash.")
             self.dashing = True
-        else:
-            print("You don't have dash yet.")
         self.has_dash = False
 
 
@@ -159,6 +156,8 @@ class Player(Sprite):
         self.acc.x += self.vel.x * PLAYER_FRIC
         self.acc.y += self.vel.y * PLAYER_AIR_FRIC
         self.vel += self.acc
+        if self.vel.x < 0.5 and self.vel.x > -0.5:
+            self.vel.x = 0
         # caps the player's velocity
         if self.vel.y > PLAYER_TERMINAL_VEL_Y - 20:
             self.vel.y = PLAYER_TERMINAL_VEL_Y - 20
@@ -182,11 +181,11 @@ class Player(Sprite):
             if self.vel.x > PLAYER_TERMINAL_VEL_X:
                 self.vel.x = PLAYER_TERMINAL_VEL_X
         self.pos += 0.5 * self.acc + self.vel
-        hits = pg.sprite.spritecollide(self, self.game.all_coins, True)
+        hits_coin = pg.sprite.spritecollide(self, self.game.all_coins, True)
         # when the player collides with a coin, send out particles and increase score/coins
-        if hits:
+        if hits_coin:
             for i in range(10):
-                Particle(self.game, hits[0].x, hits[0].y)
+                Particle(self.game, hits_coin[0].x, hits_coin[0].y)
             self.coins += 1
             self.game.pickup_snd.play()
             self.game.score += 1
@@ -195,6 +194,10 @@ class Player(Sprite):
         # set has_dash to true
         if hits_dash:
             self.has_dash = True
+        hits_spike = pg.sprite.spritecollide(self, self.game.all_spikes, False)
+        if hits_spike:
+            self.pos = self.spawn_pos.copy()
+            return
         self.hit_rect.centerx = self.pos.x
         collide_with_walls(self, self.game.all_walls, "x")
         self.hit_rect.centery = self.pos.y
@@ -226,6 +229,32 @@ class Wall(Sprite):
     def load_images(self):
         # cycles through images in the spritesheet to animate
         self.idle_frames = [self.spritesheet.get_image(0,TILESIZE*2,TILESIZE,TILESIZE)]
+
+
+class Spike(Sprite):
+    def __init__(self, game, x, y):
+        # properties of spikes
+        # size, position, color/image
+        self.groups = game.all_sprites, game.all_spikes
+        Sprite.__init__(self, self.groups)
+        self.game = game
+        self.spritesheet = Spritesheet(path.join(self.game.img_dir, "sprite_sheet.png"))
+        self.load_images()
+        # self.image = pg.Surface((TILESIZE, TILESIZE))
+        self.image = self.spritesheet.get_image(TILESIZE, TILESIZE*2, TILESIZE, TILESIZE)
+        self.image.set_colorkey(BLACK)
+        self.rect = self.image.get_rect()
+        self.vx, self.vy = 0,0
+        self.x = x * TILESIZE
+        self.y = y * TILESIZE
+        self.rect.x = self.x
+        self.rect.y = self.y
+
+
+    def load_images(self):
+        # cycles through images in the spritesheet to animate
+        self.idle_frames = [self.spritesheet.get_image(TILESIZE,TILESIZE*2,TILESIZE,TILESIZE)]
+
 
 class Particle(Sprite):
     def __init__(self, game, x, y):
@@ -267,31 +296,6 @@ class Coin(Sprite):
         self.spritesheet = Spritesheet(path.join(self.game.img_dir, "sprite_sheet.png"))
         self.load_images()
         # self.image = pg.Surface((TILESIZE, TILESIZE))
-        self.image = self.spritesheet.get_image(TILESIZE, TILESIZE*2, TILESIZE, TILESIZE)
-        self.image.set_colorkey(BLACK)
-        self.rect = self.image.get_rect()
-        self.vx, self.vy = 0,0
-        self.x = x * TILESIZE
-        self.y = y * TILESIZE
-        self.rect.x = self.x
-        self.rect.y = self.y
-
-
-    def load_images(self):
-        # cycles through images in the spritesheet to animate
-        self.idle_frames = [self.spritesheet.get_image(TILESIZE,TILESIZE*2,TILESIZE,TILESIZE)]
-
-
-class DashPowerup(Sprite):
-    def __init__(self, game, x, y):
-        # properties of dash powerup
-        # size, position, color/image
-        self.groups = game.all_sprites, game.all_dashes, game.all_collectibles
-        Sprite.__init__(self, self.groups)
-        self.game = game
-        self.spritesheet = Spritesheet(path.join(self.game.img_dir, "sprite_sheet.png"))
-        self.load_images()
-        # self.image = pg.Surface((TILESIZE, TILESIZE))
         self.image = self.spritesheet.get_image(0, TILESIZE*3, TILESIZE, TILESIZE)
         self.image.set_colorkey(BLACK)
         self.rect = self.image.get_rect()
@@ -307,11 +311,11 @@ class DashPowerup(Sprite):
         self.idle_frames = [self.spritesheet.get_image(0,TILESIZE*3,TILESIZE,TILESIZE)]
 
 
-class JumpPowerup(Sprite):
+class DashPowerup(Sprite):
     def __init__(self, game, x, y):
-        # properties of jump powerup
+        # properties of dash powerup
         # size, position, color/image
-        self.groups = game.all_sprites, game.all_jumps, game.all_collectibles
+        self.groups = game.all_sprites, game.all_dashes, game.all_collectibles
         Sprite.__init__(self, self.groups)
         self.game = game
         self.spritesheet = Spritesheet(path.join(self.game.img_dir, "sprite_sheet.png"))
@@ -330,6 +334,56 @@ class JumpPowerup(Sprite):
     def load_images(self):
         # cycles through images in the spritesheet to animate
         self.idle_frames = [self.spritesheet.get_image(TILESIZE,TILESIZE*3,TILESIZE,TILESIZE)]
+
+
+class JumpPowerup(Sprite):
+    def __init__(self, game, x, y):
+        # properties of jump powerup
+        # size, position, color/image
+        self.groups = game.all_sprites, game.all_jumps, game.all_collectibles
+        Sprite.__init__(self, self.groups)
+        self.game = game
+        self.spritesheet = Spritesheet(path.join(self.game.img_dir, "sprite_sheet.png"))
+        self.load_images()
+        # self.image = pg.Surface((TILESIZE, TILESIZE))
+        self.image = self.spritesheet.get_image(0, TILESIZE*4, TILESIZE, TILESIZE)
+        self.image.set_colorkey(BLACK)
+        self.rect = self.image.get_rect()
+        self.vx, self.vy = 0,0
+        self.x = x * TILESIZE
+        self.y = y * TILESIZE
+        self.rect.x = self.x
+        self.rect.y = self.y
+
+
+    def load_images(self):
+        # cycles through images in the spritesheet to animate
+        self.idle_frames = [self.spritesheet.get_image(0,TILESIZE*4,TILESIZE,TILESIZE)]
+
+
+class FeatherPowerup(Sprite):
+    def __init__(self, game, x, y):
+        # properties of feather/no gravity powerup
+        # size, position, color/image
+        self.groups = game.all_sprites, game.all_feathers, game.all_collectibles
+        Sprite.__init__(self, self.groups)
+        self.game = game
+        self.spritesheet = Spritesheet(path.join(self.game.img_dir, "sprite_sheet.png"))
+        self.load_images()
+        # self.image = pg.Surface((TILESIZE, TILESIZE))
+        self.image = self.spritesheet.get_image(TILESIZE, TILESIZE*4, TILESIZE, TILESIZE)
+        self.image.set_colorkey(BLACK)
+        self.rect = self.image.get_rect()
+        self.vx, self.vy = 0,0
+        self.x = x * TILESIZE
+        self.y = y * TILESIZE
+        self.rect.x = self.x
+        self.rect.y = self.y
+
+
+    def load_images(self):
+        # cycles through images in the spritesheet to animate
+        self.idle_frames = [self.spritesheet.get_image(TILESIZE,TILESIZE*4,TILESIZE,TILESIZE)]
 
 
 class Mob(Sprite):

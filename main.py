@@ -22,7 +22,7 @@ enemy position, aim in FPS, etc.
 
 Output: graphics - things are drawn, sound - , etc.
 
-First game idea: puzzle/platformer game with separate txt files for levels with different
+First game idea: Trials - puzzle/platformer game with separate txt files for levels with different
 objects as powerups to use strategically to reach the exit
 
 GOALS: Reach the level exit
@@ -64,6 +64,7 @@ class Game:
         self.snd_dir = path.join(self.game_dir, "audio")
         self.pickup_snd = pg.mixer.Sound(path.join(self.snd_dir, "coin02.wav"))
         self.jump_snd = pg.mixer.Sound(path.join(self.snd_dir, "jump1.mp3"))
+        # self.dash_snd = pg.mixer.Sound(path.join(self.snd_dir, ""))
         self.map = Map(path.join(self.game_dir, map))
 
 
@@ -84,11 +85,12 @@ class Game:
 
     # makes player, walls, mobs, etc.
     def new(self):
-        self.load_data("level1.txt")
+        self.load_data("level2.txt")
         self.all_sprites = pg.sprite.Group()
         self.all_walls = pg.sprite.Group()
         self.all_mobs = pg.sprite.Group()
         self.all_coins = pg.sprite.Group()
+        self.all_spikes = pg.sprite.Group()
         self.all_particles = pg.sprite.Group()
         self.all_collectibles = pg.sprite.Group()
         self.all_dashes = pg.sprite.Group()
@@ -113,6 +115,12 @@ class Game:
             for col, tile, in enumerate(tiles):
                 if tile == "C":
                     Coin(self, col, row)
+
+        # spikes
+        for row, tiles in enumerate(self.map.data):
+            for col, tile, in enumerate(tiles):
+                if tile == "S":
+                    Spike(self, col, row)
         
         # dashes
         for row, tiles in enumerate(self.map.data):
@@ -125,6 +133,12 @@ class Game:
             for col, tile, in enumerate(tiles):
                 if tile == "J":
                     JumpPowerup(self, col, row)
+
+        # feathers
+        for row, tiles in enumerate(self.map.data):
+            for col, tile, in enumerate(tiles):
+                if tile == "F":
+                    FeatherPowerup(self, col, row)
 
         # player
         for row, tiles in enumerate(self.map.data):
