@@ -5,6 +5,7 @@ HEIGHT = 768
 TITLE =  "Trials"
 TILESIZE = 32
 FPS = 30
+LEVELS = {"1": "level1.txt", "2": "level2.txt", "3": "level3.txt"}
 
 # colors
 WHITE = (255, 255, 255)

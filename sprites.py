@@ -86,10 +86,7 @@ class Player(Sprite):
             self.jump()
         if keys[pg.K_x]:
             self.dash()
-            self.dash_timer = Timer()
-        # check if player is diagonal
-        if self.vel.x != 0 and self.vel.y != 0:
-            self.vel *= 0.7071
+
 
     def jump(self):
         # checks if player is touching the wall
@@ -119,11 +116,14 @@ class Player(Sprite):
         if self.has_dash:
             if self.vel.x < 0:
                 self.vel.x -= 25
+                self.dash_timer = Timer()
+                self.dashing = True
             elif self.vel.x > 0:
                 self.vel.x += 25
+                self.dash_timer = Timer()
+                self.dashing = True
             else:
                 print("You just wasted your dash.")
-            self.dashing = True
         self.has_dash = False
 
 
@@ -198,11 +198,19 @@ class Player(Sprite):
         if hits_spike:
             self.pos = self.spawn_pos.copy()
             return
+        hits_portal = pg.sprite.spritecollide(self, self.game.all_portals, False)
+        if hits_portal:
+            self.game.next_level = hits_portal[0].level
+            self.game.playing = False
+            return
         self.hit_rect.centerx = self.pos.x
         collide_with_walls(self, self.game.all_walls, "x")
         self.hit_rect.centery = self.pos.y
-        collide_with_walls(self, self.game.all_walls, "y")
-        if collide_with_walls(self, self.game.all_walls, "y"):
+        before = self.vel.y
+        hits_floor = collide_with_walls(self, self.game.all_walls, "y")
+        if before < 0 and self.vel.y >= 0:
+            print("jump cut by wall collision at", self.pos, "hit_rect:", self.hit_rect)
+        if hits_floor:
             self.jumping = False
         self.rect.center = self.hit_rect.center
 
@@ -368,6 +376,32 @@ class FeatherPowerup(Sprite):
         self.groups = game.all_sprites, game.all_feathers, game.all_collectibles
         Sprite.__init__(self, self.groups)
         self.game = game
+        self.spritesheet = Spritesheet(path.join(self.game.img_dir, "sprite_sheet.png"))
+        self.load_images()
+        # self.image = pg.Surface((TILESIZE, TILESIZE))
+        self.image = self.spritesheet.get_image(TILESIZE, TILESIZE*4, TILESIZE, TILESIZE)
+        self.image.set_colorkey(BLACK)
+        self.rect = self.image.get_rect()
+        self.vx, self.vy = 0,0
+        self.x = x * TILESIZE
+        self.y = y * TILESIZE
+        self.rect.x = self.x
+        self.rect.y = self.y
+
+
+    def load_images(self):
+        # cycles through images in the spritesheet to animate
+        self.idle_frames = [self.spritesheet.get_image(TILESIZE,TILESIZE*4,TILESIZE,TILESIZE)]
+
+
+class Portal(Sprite):
+    def __init__(self, game, x, y, level):
+        # properties of portals
+        # size, position, color/image
+        self.groups = game.all_sprites, game.all_portals
+        Sprite.__init__(self, self.groups)
+        self.game = game
+        self.level = level
         self.spritesheet = Spritesheet(path.join(self.game.img_dir, "sprite_sheet.png"))
         self.load_images()
         # self.image = pg.Surface((TILESIZE, TILESIZE))

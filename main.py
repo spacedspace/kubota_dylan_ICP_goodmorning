@@ -55,6 +55,7 @@ class Game:
         self.clock = pg.time.Clock()
         self.high_score = 0
         self.score = 0
+        self.next_level = "level_select.txt"
     
     # load data from  text files, images, audio, etc.
     def load_data(self, map):
@@ -85,7 +86,7 @@ class Game:
 
     # makes player, walls, mobs, etc.
     def new(self):
-        self.load_data("level2.txt")
+        self.load_data(self.next_level)
         self.all_sprites = pg.sprite.Group()
         self.all_walls = pg.sprite.Group()
         self.all_mobs = pg.sprite.Group()
@@ -96,13 +97,14 @@ class Game:
         self.all_dashes = pg.sprite.Group()
         self.all_jumps = pg.sprite.Group()
         self.all_feathers = pg.sprite.Group()
+        self.all_portals = pg.sprite.Group()
 
 
         # instantiates entities based on the level map
         # walls
         for row, tiles in enumerate(self.map.data):
             for col, tile, in enumerate(tiles):
-                if tile == "1":
+                if tile == "W":
                     Wall(self, col, row)
         # mobs
         # for row, tiles in enumerate(self.map.data):
@@ -139,6 +141,12 @@ class Game:
             for col, tile, in enumerate(tiles):
                 if tile == "F":
                     FeatherPowerup(self, col, row)
+
+        # portal
+        for row, tiles in enumerate(self.map.data):
+            for col, tile, in enumerate(tiles):
+                if tile in LEVELS:
+                    Portal(self, col, row, LEVELS[tile])
 
         # player
         for row, tiles in enumerate(self.map.data):
@@ -201,7 +209,7 @@ class Game:
 if __name__ == "__main__":
     g = Game()
 
-# keeps the game running instead of instantly crashing
-while g.running:
-    g.new()
-    g.run()
+    # keeps the game running instead of instantly crashing
+    while g.running:
+        g.new()
+        g.run()
