@@ -84,7 +84,7 @@ class Game:
                 self.high_score = 0
                 print("high score set to 0")
 
-    # makes player, walls, mobs, etc.
+    # makes player, walls, coins, etc.
     def new(self):
         self.load_data(self.next_level)
         self.all_sprites = pg.sprite.Group()

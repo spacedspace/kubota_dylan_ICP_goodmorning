@@ -195,10 +195,12 @@ class Player(Sprite):
         if hits_dash:
             self.has_dash = True
         hits_spike = pg.sprite.spritecollide(self, self.game.all_spikes, False)
+        # when the player touches a spike, it goes back to the spawn point
         if hits_spike:
             self.pos = self.spawn_pos.copy()
             return
         hits_portal = pg.sprite.spritecollide(self, self.game.all_portals, False)
+        # when the player touches a portal, it transfers to the next level 
         if hits_portal:
             self.game.next_level = hits_portal[0].level
             self.game.playing = False
@@ -208,8 +210,6 @@ class Player(Sprite):
         self.hit_rect.centery = self.pos.y
         before = self.vel.y
         hits_floor = collide_with_walls(self, self.game.all_walls, "y")
-        if before < 0 and self.vel.y >= 0:
-            print("jump cut by wall collision at", self.pos, "hit_rect:", self.hit_rect)
         if hits_floor:
             self.jumping = False
         self.rect.center = self.hit_rect.center
@@ -405,7 +405,7 @@ class Portal(Sprite):
         self.spritesheet = Spritesheet(path.join(self.game.img_dir, "sprite_sheet.png"))
         self.load_images()
         # self.image = pg.Surface((TILESIZE, TILESIZE))
-        self.image = self.spritesheet.get_image(TILESIZE, TILESIZE*4, TILESIZE, TILESIZE)
+        self.image = self.spritesheet.get_image(0, TILESIZE*5, TILESIZE, TILESIZE)
         self.image.set_colorkey(BLACK)
         self.rect = self.image.get_rect()
         self.vx, self.vy = 0,0
@@ -417,7 +417,7 @@ class Portal(Sprite):
 
     def load_images(self):
         # cycles through images in the spritesheet to animate
-        self.idle_frames = [self.spritesheet.get_image(TILESIZE,TILESIZE*4,TILESIZE,TILESIZE)]
+        self.idle_frames = [self.spritesheet.get_image(0,TILESIZE*5,TILESIZE,TILESIZE)]
 
 
 class Mob(Sprite):
