@@ -6,6 +6,8 @@ TITLE =  "Trials"
 TILESIZE = 32
 FPS = 30
 LEVELS = {"1": "level1.txt", "2": "level2.txt", "3": "level3.txt"}
+FLIPS_PER_LEVEL = {"level1.txt": 2, "level2.txt": 2, "level3.txt": 3}
+DEFAULT_FLIPS = 3
 
 # colors
 WHITE = (255, 255, 255)

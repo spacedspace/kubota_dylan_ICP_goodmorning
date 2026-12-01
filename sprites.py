@@ -63,13 +63,18 @@ class Player(Sprite):
         self.last_update = 0
         self.current_frame = 0
         self.coins = 0
-        self.has_jump = False
         self.jumping = False
+        self.has_jump = False
         self.has_dash = False
         self.dashing = False
-        self.has_no_grav = False
-        self.has_block_break = False
+        self.has_powerup = False
+        self.has_grav_flip = False
         self.spawn_pos = vec(self.pos)
+        self.jump_was_down = False
+        self.grav_dir = 1
+        self.flip_par = FLIPS_PER_LEVEL.get(self.game.next_level, DEFAULT_FLIPS)
+        self.flips_left = self.flip_par
+        self.flip_was_down = False
 
 
     def get_keys(self):
@@ -82,8 +87,13 @@ class Player(Sprite):
             self.acc.x = PLAYER_SPEED
         if keys[pg.K_DOWN] or keys[pg.K_s]:
             self.acc.y = PLAYER_SPEED
-        if keys[pg.K_SPACE] or keys[pg.K_UP] or keys[pg.K_w]:
-            self.jump()
+        jump_down = keys[pg.K_SPACE] or keys[pg.K_UP] or keys[pg.K_w]
+        fresh_press = jump_down and not self.jump_was_down
+        self.jump_was_down = jump_down
+        if jump_down:
+            jumped = self.jump()
+            if not jumped and fresh_press and self.has_jump:
+                self.double_jump()
         if keys[pg.K_x]:
             self.dash()
 
@@ -95,11 +105,18 @@ class Player(Sprite):
         self.rect.y += 2
         hits = pg.sprite.spritecollide(self, self.game.all_walls, False)
         self.rect.y -= 2
+        # normal jump/when double jump isn't collected
         if hits and not self.jumping:
             self.game.jump_snd.play()
             self.vel.y = -PLAYER_JUMP
             self.jumping = True
+            return True
+        return False
 
+    def double_jump(self):
+        self.game.jump_snd.play()
+        self.vel.y = -PLAYER_JUMP
+        self.has_jump = False
     
     def is_jumping(self):
         # checking to see if the player is falling,
@@ -126,6 +143,12 @@ class Player(Sprite):
                 print("You just wasted your dash.")
         self.has_dash = False
 
+    def grav_flip(self):
+        if self.flips_left > 0:
+            self.flips_left -= 1
+            self.grav_dir *= -1
+            self.vel.y = 0
+            self.jumping = True
 
     def animate(self):
         now = pg.time.get_ticks()
@@ -194,6 +217,11 @@ class Player(Sprite):
         # set has_dash to true
         if hits_dash:
             self.has_dash = True
+        hits_jump = pg.sprite.spritecollide(self, self.game.all_jumps, True)
+        # when player collides with the double jump,
+        # set has_jump to true
+        if hits_jump:
+            self.has_jump = True
         hits_spike = pg.sprite.spritecollide(self, self.game.all_spikes, False)
         # when the player touches a spike, it goes back to the spawn point
         if hits_spike:

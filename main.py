@@ -27,16 +27,14 @@ objects as powerups to use strategically to reach the exit
 
 GOALS: Reach the level exit
 
-RULES: Can only jump with power up,
-powerups are single-use unless multiple are collected
+RULES: Powerups are single-use unless multiple are collected
 
 FEEDBACK: Powerups make sounds when picked up,
 powerups also make sounds when used
 
-FREEDOM: Affected by gravity, can't jump without powerup,
-confined to the walls of the level
+FREEDOM: Can move around the level, able to jump
 
-MECHANICS: Player can move left and right,
+MECHANICS: Player can move left, right, and jump
 can use powerups picked up throughout the level
 
 
@@ -94,8 +92,8 @@ class Game:
         self.all_spikes = pg.sprite.Group()
         self.all_particles = pg.sprite.Group()
         self.all_collectibles = pg.sprite.Group()
-        self.all_dashes = pg.sprite.Group()
         self.all_jumps = pg.sprite.Group()
+        self.all_dashes = pg.sprite.Group()
         self.all_feathers = pg.sprite.Group()
         self.all_portals = pg.sprite.Group()
 
@@ -124,17 +122,17 @@ class Game:
                 if tile == "S":
                     Spike(self, col, row)
         
+        # double jumps
+        for row, tiles in enumerate(self.map.data):
+            for col, tile, in enumerate(tiles):
+                if tile == "J":
+                    JumpPowerup(self, col, row)
+        
         # dashes
         for row, tiles in enumerate(self.map.data):
             for col, tile, in enumerate(tiles):
                 if tile == "D":
                     DashPowerup(self, col, row)
-
-        # jumps
-        for row, tiles in enumerate(self.map.data):
-            for col, tile, in enumerate(tiles):
-                if tile == "J":
-                    JumpPowerup(self, col, row)
 
         # feathers
         for row, tiles in enumerate(self.map.data):
@@ -202,6 +200,7 @@ class Game:
         self.draw_text("Score: " + str(self.score), 24, WHITE, WIDTH/2, HEIGHT/9)
         self.draw_text("High score: " + str(self.high_score), 24, WHITE, WIDTH/2, HEIGHT/12)
         self.draw_text("Have Dash: " + str(self.player.has_dash), 24, WHITE, WIDTH/2, HEIGHT/20)
+        self.draw_text("Have double jump: " + str(self.player.has_jump), 24, WHITE, WIDTH/(4/3), HEIGHT/20)
         pg.display.flip()
 
 
