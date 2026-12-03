@@ -61,10 +61,11 @@ class Game:
         self.scores_file = path.join(path.dirname(__file__), "high_scores.json")
         self.load_scores()
     
-    def calc_score(self):
-        return max(0, self.player.coins * 100 + self.bonus - self.deaths * 50)
 
     def load_scores(self):
+        # cs50.ai helped me discover json as a better way to save score files
+        # reads the json file for scores
+        # or starts fresh if it doesn't already exist
         try:
             with open(self.scores_file) as f:
                 data = json.load(f)
@@ -74,16 +75,23 @@ class Game:
             pass
     
     def save_scores(self):
+        # saves the bests to the json file
         with open(self.scores_file, "w") as f:
             json.dump({"levels": self.high_scores, "total": self.total_high}, f)
 
     def level_score(self, with_bonus=False):
+        # scoring system
+        # 100 per coin, -50 per death
         s = self.player.coins * 100 - self.level_deaths * 50
         if with_bonus:
+            # bonus 50 per flip not used
             s += self.player.flips_left * 50
+        # doesn't go negative
         return max(0, s)
     
     def complete_level(self, level):
+        # what happens when the player exits a level through a portal
+        # adds stats to the totals/saves new bests
         final = self.level_score(with_bonus=True)
         self.total_score += final
         self.total_coins += self.player.coins
@@ -106,6 +114,7 @@ class Game:
 
     # makes player, walls, coins, etc.
     def new(self):
+        # loads the next level that is set by the player touching/entering a portal
         self.load_data(self.next_level)
         self.all_sprites = pg.sprite.Group()
         self.all_walls = pg.sprite.Group()
@@ -152,6 +161,7 @@ class Game:
                     FeatherPowerup(self, col, row)
 
                 # portal
+                # the dict LEVELS lets the portal instantiate the correct level based on the dict 
                 if tile in LEVELS:
                     Portal(self, col, row, LEVELS[tile])
 
@@ -161,8 +171,12 @@ class Game:
                 if tile == "P":
                     self.player = Player(self, col, row)
         # plays background music
-        pg.mixer.music.load(path.join(self.snd_dir, "see_me_again_instrumental.mp3"))
-        pg.mixer.music.play(loops=-1)
+        if not pg.mixer.music.get_busy():
+            # cs50.ai helped me with this
+            # get_busy() checks if the music is currently playing
+            # stops the music resetting when you die/go through a portal
+            pg.mixer.music.load(path.join(self.snd_dir, "see_me_again_instrumental.mp3"))
+            pg.mixer.music.play(loops=-1)
 
 
     # runs the game
@@ -175,6 +189,7 @@ class Game:
             self.draw()
 
     # inputs and happenings after game is closed
+    # saves stats
     def events(self):
         for event in pg.event.get():
             if event.type == pg.QUIT:
@@ -205,50 +220,59 @@ class Game:
         # the last lines are on top
         self.screen.fill(TAN)
 
+        if self.next_level == "level_select.txt":
+            # draws the pointer to start when on level_select
+            self.draw_text("Start", 24, WHITE, 625, HEIGHT/2 - 60)
+            self.draw_text("|", 18, WHITE, 625, HEIGHT/2 - 34)
+            self.draw_text("\/", 18, WHITE, 625, HEIGHT/2 - 20)
+
+            self.all_sprites.draw(self.screen)
+            pg.display.flip()
+            # skips the rest of draw()
+            return
+
         if self.next_level == END_LEVEL:
+            # draws the totals when on END_LEVEL
             mid = WIDTH/2
             v_mid = HEIGHT/2
-            row = [v_mid - 160, v_mid - 90, v_mid - 40, v_mid + 10, v_mid + 60]
+            row = [v_mid - 160, v_mid - 90, v_mid - 40, v_mid + 10, v_mid + 60, v_mid + 110]
 
             self.draw_text("Your totals:", 36, WHITE, mid, row[0])
             self.draw_text("Score: " + str(self.total_score), 24, WHITE, mid, row[1])
             self.draw_text("Best total score: " + str(self.total_high), 24, WHITE, mid, row[2])
             self.draw_text("Deaths: " + str(self.total_deaths), 24, WHITE, mid, row[3])
             self.draw_text("Coins: " + str(self.total_coins), 24, WHITE, mid, row[4])
+            self.draw_text("FPS: " + str(floor(1/self.dt)), 24, WHITE, mid, row[5])
 
             self.all_sprites.draw(self.screen)
             pg.display.flip()
-        elif self.next_level == "level_select.txt":
-            self.draw_text("Start", 24, WHITE, 625, HEIGHT/2 - 60)
-            self.draw_text("|", 18, WHITE, 625, HEIGHT/2 - 35)
-            self.draw_text("\/", 16, WHITE, 625, HEIGHT/2 - 20)
-
-            self.all_sprites.draw(self.screen)
-            pg.display.flip()
+            # skips the rest of draw()
             return
+
 
         self.all_sprites.draw(self.screen)
 
+        # normal level HUD
         p = self.player
         row = [40, 70, 100, 130, 160]
         left = 170
         mid = WIDTH/2
         right = WIDTH - 140
 
-        # left of screen
+        # left of screen - powerups and FPS
         self.draw_text("Have Dash: " + str(p.has_dash), 24, WHITE, left, row[0])
         self.draw_text("Have double jump: " + str(p.has_jump), 24, WHITE, left, row[1])
         self.draw_text("Flips left: " + str(p.flips_left), 24, WHITE, left, row[2])
         self.draw_text("FPS: " + str(floor(1/self.dt)), 24, WHITE, left, row[3])
 
-        # middle of screen
+        # middle of screen - level specific stats
         self.draw_text("Level:", 24, WHITE, mid, row[0])
         self.draw_text("Score: " + str(self.score), 24, WHITE, mid, row[1])
         self.draw_text("Best: " + str(self.high_scores.get(self.next_level, 0)), 24, WHITE, mid, row[2])
         self.draw_text("Deaths: " + str(self.level_deaths), 24, WHITE, mid, row[3])
         self.draw_text("Coins: " + str(p.coins), 24, WHITE, mid, row[4])
 
-        # right side of screen
+        # right side of screen - total stats
         live_total = self.total_score + self.level_score()
         self.draw_text("Total:", 24, WHITE, right, row[0])
         self.draw_text("Score: " + str(live_total), 24, WHITE, right, row[1])

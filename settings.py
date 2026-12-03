@@ -6,8 +6,10 @@ TITLE =  "Trials"
 TILESIZE = 32
 FPS = 30
 END_LEVEL = "end.txt"
+# dict for all levels corresponding to a portal (cs50.ai helped me)
 LEVELS = {"1": "level1.txt", "2": "level2.txt", "3": "level3.txt", "4": END_LEVEL}
-FLIPS_PER_LEVEL = {"level1.txt": 2, "level2.txt": 2, "level3.txt": 3}
+# same dict structure attributing a number of flips to a level
+FLIPS_PER_LEVEL = {"level1.txt": 1, "level2.txt": 1, "level3.txt": 3}
 DEFAULT_FLIPS = 3
 
 # colors

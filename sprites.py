@@ -37,10 +37,13 @@ def collide_with_walls(sprite, group, dir):
             # actually checks if we are on top or bottom of the wall
             if wall.rect.centery > sprite.hit_rect.centery:
                 # reposition player/sprite to top of the wall
+                # or bottom if gravity is flipped
                 sprite.pos.y = hits[0].rect.top - sprite.hit_rect.height / 2
+                # cs50.ai showed a faster way to write a boolean if statement
                 landed = (sprite.grav_dir == 1)
             elif wall.rect.centery < sprite.hit_rect.centery:
                 # reposition to bottom of the wall
+                # or top if gravity is flipped
                 sprite.pos.y = hits[0].rect.bottom + sprite.hit_rect.height / 2
                 landed = (sprite.grav_dir == -1)
             sprite.vel.y = 0
@@ -64,6 +67,10 @@ class Player(Sprite):
         self.rect = self.image.get_rect()
         self.vel = vec(0,0)
         self.pos = vec(x*TILESIZE,y*TILESIZE)
+        # cs50.ai showed me copy()
+        # it lets each player have a new hitbox
+        # allows for actual reset on death/spike collision
+        # otherwise, the player juts gets stuck in a death loop because the hitbox never moves 
         self.hit_rect = PLAYER_HIT_RECT.copy()
         self.hit_rect.center = self.pos
         self.rect.center = self.hit_rect.center
@@ -75,7 +82,12 @@ class Player(Sprite):
         self.has_jump = False
         self.has_dash = False
         self.dashing = False
+        # ..._was_downs both hold the previous frame's key state
+        # to let the powerup/gravity flip only fire once even if it's being held for multiple frames
         self.jump_was_down = False
+        # lets the gravity change
+        # 1 = normal gravity
+        # -1 = flipped gravity
         self.grav_dir = 1
         self.flip_par = FLIPS_PER_LEVEL.get(self.game.next_level, DEFAULT_FLIPS)
         self.flips_left = self.flip_par
@@ -91,14 +103,19 @@ class Player(Sprite):
         if keys[pg.K_RIGHT] or keys[pg.K_d]:
             self.acc.x = PLAYER_SPEED
         jump_down = keys[pg.K_SPACE] or keys[pg.K_UP] or keys[pg.K_w]
+        # fresh_press makes sure holding jump while on the ground
+        # doesn't make you use your double jump
         fresh_press = jump_down and not self.jump_was_down
         self.jump_was_down = jump_down
         if jump_down:
             jumped = self.jump()
+            # checks if the player couldn't normal jump, if a jump button was pressed,
+            # and if player has double jump, then lets the player try to double jump
             if not jumped and fresh_press and self.has_jump:
                 self.double_jump()
         if keys[pg.K_x]:
             self.dash()
+        # same logic, only fires once per press
         flip_down = keys[pg.K_c]
         if flip_down and not self.flip_was_down:
             self.grav_flip()
@@ -115,6 +132,7 @@ class Player(Sprite):
         # normal jump/when double jump isn't collected
         if hits and not self.jumping:
             self.game.jump_snd.play()
+            # if gravity is flipped, jump goes the opposite way
             self.vel.y = -PLAYER_JUMP * self.grav_dir
             self.jumping = True
             return True
@@ -122,7 +140,8 @@ class Player(Sprite):
 
     def double_jump(self):
         self.game.jump_snd.play()
-        self.vel.y = -PLAYER_JUMP * self.grav_dir
+        # if gravity is flipped, still jumps away from the "ground"
+        self.vel.y = -PLAYER_JUMP * 1.3 * self.grav_dir
         self.has_jump = False
     
 
@@ -133,10 +152,12 @@ class Player(Sprite):
         if self.has_dash:
             if self.vel.x < 0:
                 self.vel.x -= 25
+                self.vel.y = 0
                 self.dash_timer = Timer()
                 self.dashing = True
             elif self.vel.x > 0:
                 self.vel.x += 25
+                self.vel.y = 0
                 self.dash_timer = Timer()
                 self.dashing = True
             else:
@@ -144,6 +165,10 @@ class Player(Sprite):
         self.has_dash = False
 
     def grav_flip(self):
+        # only happens if you have flips left
+        # subtracts a flip, flips gravity,
+        # sets vertical velocity to 0 to make it smoother,
+        # sets jumping to True so you can't jump while also flipping gravity
         if self.flips_left > 0:
             self.flips_left -= 1
             self.grav_dir *= -1
@@ -177,7 +202,11 @@ class Player(Sprite):
         # as well as show animations
         # updates score
         self.animate()
-        self.acc = vec(0,PLAYER_GRAVITY * self.grav_dir)
+        # changes movement when gravity is flipped
+        if self.dashing:
+            self.acc = vec(0,0)
+        else:
+            self.acc = vec(0,PLAYER_GRAVITY * self.grav_dir)
         self.get_keys()
         self.acc.x += self.vel.x * PLAYER_FRIC
         self.acc.y += self.vel.y * PLAYER_AIR_FRIC
@@ -185,13 +214,14 @@ class Player(Sprite):
         if self.vel.x < 0.5 and self.vel.x > -0.5:
             self.vel.x = 0
         # caps the player's velocity
+        # multiplying by grav_dir lets it work when gravity is normal and flipped
         y_cap = PLAYER_TERMINAL_VEL_Y
         if self.vel.y * self.grav_dir > y_cap:
             self.vel.y = y_cap * self.grav_dir
         # exception for player's max horizontal velocity
         # only if they are dashing, which doubles the horizontal terminal velocity
         if self.dashing:
-            if self.dash_timer.get_delta() < 1:
+            if self.dash_timer.get_delta() < 0.5:
                 if self.vel.x < -PLAYER_DASH_TERMINAL_VEL:
                     self.vel.x = -PLAYER_DASH_TERMINAL_VEL
                 if self.vel.x > PLAYER_DASH_TERMINAL_VEL:
@@ -230,13 +260,15 @@ class Player(Sprite):
         if hits_spike:
             self.game.level_deaths += 1
             self.game.playing = False
+            # skips the rest of update() since the level needs to be reset
             return
         hits_feather = pg.sprite.spritecollide(self, self.game.all_feathers, True)
         # grants an extra flip when the player collides with a feather powerup
         if hits_feather:
             self.flips_left += 1
         hits_portal = pg.sprite.spritecollide(self, self.game.all_portals, False)
-        # when the player touches a portal, it transfers to the next level 
+        # when the player touches a portal, it transfers to the next level
+        # and saves stats
         if hits_portal:
             # doesn't give bonus for the select screen
             if self.game.next_level != "level_select.txt":
