@@ -8,7 +8,7 @@ from settings import *
 from sprites import *
 from utils import *
 from math import floor
-
+import json
 
 '''
 Data types: boolean, string, int, etc.
@@ -51,14 +51,51 @@ class Game:
         self.running = True
         self.playing = True
         self.clock = pg.time.Clock()
-        self.high_score = 0
-        self.score = 0
         self.next_level = "level_select.txt"
+        self.level_deaths = 0
+        self.total_deaths = 0
+        self.total_coins = 0
+        self.total_score = 0
+        self.high_scores = {}
+        self.total_high = 0
+        self.scores_file = path.join(path.dirname(__file__), "high_scores.json")
+        self.load_scores()
     
+    def calc_score(self):
+        return max(0, self.player.coins * 100 + self.bonus - self.deaths * 50)
+
+    def load_scores(self):
+        try:
+            with open(self.scores_file) as f:
+                data = json.load(f)
+            self.high_scores = data.get("levels", {})
+            self.total_high = data.get("total", 0)
+        except (FileNotFoundError, json.JSONDecodeError):
+            pass
+    
+    def save_scores(self):
+        with open(self.scores_file, "w") as f:
+            json.dump({"levels": self.high_scores, "total": self.total_high}, f)
+
+    def level_score(self, with_bonus=False):
+        s = self.player.coins * 100 - self.level_deaths * 50
+        if with_bonus:
+            s += self.player.flips_left * 50
+        return max(0, s)
+    
+    def complete_level(self, level):
+        final = self.level_score(with_bonus=True)
+        self.total_score += final
+        self.total_coins += self.player.coins
+        self.total_deaths += self.level_deaths
+        self.high_scores[level] = max(self.high_scores.get(level, 0), final)
+        self.total_high = max(self.total_high, self.total_score)
+        self.level_deaths = 0
+        self.save_scores()
+
     # load data from  text files, images, audio, etc.
     def load_data(self, map):
         self.game_dir = path.dirname(__file__)
-        self.game_save_file = path.join(self.game_dir, "high_score.txt")
         self.img_dir = path.join(self.game_dir, "images")
         self.snd_dir = path.join(self.game_dir, "audio")
         self.pickup_snd = pg.mixer.Sound(path.join(self.snd_dir, "coin02.wav"))
@@ -66,21 +103,6 @@ class Game:
         # self.dash_snd = pg.mixer.Sound(path.join(self.snd_dir, ""))
         self.map = Map(path.join(self.game_dir, map))
 
-
-        # save high score to a txt file
-        try:
-            with open(self.game_save_file, "x", encoding="utf-8") as file:
-                file.write("hello world")
-            print("file created successfully!")
-        except FileExistsError:
-            print("high score file already exists")
-        
-        with open(self.game_save_file, "r") as file:
-            try:
-                self.high_score = int(file.read())
-            except:
-                self.high_score = 0
-                print("high score set to 0")
 
     # makes player, walls, coins, etc.
     def new(self):
@@ -99,50 +121,37 @@ class Game:
 
 
         # instantiates entities based on the level map
-        # walls
         for row, tiles in enumerate(self.map.data):
             for col, tile, in enumerate(tiles):
+                # walls
                 if tile == "W":
                     Wall(self, col, row)
-        # mobs
-        # for row, tiles in enumerate(self.map.data):
-        #     for col, tile, in enumerate(tiles):
-        #         if tile == "M":
-        #             Mob(self, col, row)
+                
+                # mobs
+                # if tile == "M":
+                #     Mob(self, col, row)
         
-        # coins
-        for row, tiles in enumerate(self.map.data):
-            for col, tile, in enumerate(tiles):
+                # coins
                 if tile == "C":
                     Coin(self, col, row)
 
-        # spikes
-        for row, tiles in enumerate(self.map.data):
-            for col, tile, in enumerate(tiles):
+                # spikes
                 if tile == "S":
                     Spike(self, col, row)
         
-        # double jumps
-        for row, tiles in enumerate(self.map.data):
-            for col, tile, in enumerate(tiles):
+                # double jumps
                 if tile == "J":
                     JumpPowerup(self, col, row)
         
-        # dashes
-        for row, tiles in enumerate(self.map.data):
-            for col, tile, in enumerate(tiles):
+                # dashes
                 if tile == "D":
                     DashPowerup(self, col, row)
 
-        # feathers
-        for row, tiles in enumerate(self.map.data):
-            for col, tile, in enumerate(tiles):
+                # feathers
                 if tile == "F":
                     FeatherPowerup(self, col, row)
 
-        # portal
-        for row, tiles in enumerate(self.map.data):
-            for col, tile, in enumerate(tiles):
+                # portal
                 if tile in LEVELS:
                     Portal(self, col, row, LEVELS[tile])
 
@@ -169,9 +178,9 @@ class Game:
     def events(self):
         for event in pg.event.get():
             if event.type == pg.QUIT:
-                if self.score > self.high_score:
-                    with open(path.join(self.game_dir, self.game_save_file), "w") as f:
-                        f.write(str(self.score))
+                live_total = self.total_score + self.level_score()
+                self.total_high = max(self.total_high, live_total)
+                self.save_scores()
                 if self.playing:
                     self.playing = False
                 self.running = False
@@ -185,22 +194,68 @@ class Game:
         text_rect.midtop = (x,y)
         self.screen.blit(text_surface, text_rect)
     
-    # animations
+    # animations and score update
     def update(self):
         self.all_sprites.update()
+        self.score = self.level_score()
 
     # puts stuff on the screen
     def draw(self):
         # order matters: the first things are on the bottom because they are drawn "first"
         # the last lines are on top
         self.screen.fill(TAN)
+
+        if self.next_level == END_LEVEL:
+            mid = WIDTH/2
+            v_mid = HEIGHT/2
+            row = [v_mid - 160, v_mid - 90, v_mid - 40, v_mid + 10, v_mid + 60]
+
+            self.draw_text("Your totals:", 36, WHITE, mid, row[0])
+            self.draw_text("Score: " + str(self.total_score), 24, WHITE, mid, row[1])
+            self.draw_text("Best total score: " + str(self.total_high), 24, WHITE, mid, row[2])
+            self.draw_text("Deaths: " + str(self.total_deaths), 24, WHITE, mid, row[3])
+            self.draw_text("Coins: " + str(self.total_coins), 24, WHITE, mid, row[4])
+
+            self.all_sprites.draw(self.screen)
+            pg.display.flip()
+        elif self.next_level == "level_select.txt":
+            self.draw_text("Start", 24, WHITE, 625, HEIGHT/2 - 60)
+            self.draw_text("|", 18, WHITE, 625, HEIGHT/2 - 35)
+            self.draw_text("\/", 16, WHITE, 625, HEIGHT/2 - 20)
+
+            self.all_sprites.draw(self.screen)
+            pg.display.flip()
+            return
+
         self.all_sprites.draw(self.screen)
-        self.draw_text("Frames per second: " + str(floor(1/self.dt)), 24, WHITE, WIDTH/2, HEIGHT/4)
-        self.draw_text("Coins: " + str(self.player.coins), 24, WHITE, WIDTH/2, HEIGHT/7)
-        self.draw_text("Score: " + str(self.score), 24, WHITE, WIDTH/2, HEIGHT/9)
-        self.draw_text("High score: " + str(self.high_score), 24, WHITE, WIDTH/2, HEIGHT/12)
-        self.draw_text("Have Dash: " + str(self.player.has_dash), 24, WHITE, WIDTH/2, HEIGHT/20)
-        self.draw_text("Have double jump: " + str(self.player.has_jump), 24, WHITE, WIDTH/(4/3), HEIGHT/20)
+
+        p = self.player
+        row = [40, 70, 100, 130, 160]
+        left = 170
+        mid = WIDTH/2
+        right = WIDTH - 140
+
+        # left of screen
+        self.draw_text("Have Dash: " + str(p.has_dash), 24, WHITE, left, row[0])
+        self.draw_text("Have double jump: " + str(p.has_jump), 24, WHITE, left, row[1])
+        self.draw_text("Flips left: " + str(p.flips_left), 24, WHITE, left, row[2])
+        self.draw_text("FPS: " + str(floor(1/self.dt)), 24, WHITE, left, row[3])
+
+        # middle of screen
+        self.draw_text("Level:", 24, WHITE, mid, row[0])
+        self.draw_text("Score: " + str(self.score), 24, WHITE, mid, row[1])
+        self.draw_text("Best: " + str(self.high_scores.get(self.next_level, 0)), 24, WHITE, mid, row[2])
+        self.draw_text("Deaths: " + str(self.level_deaths), 24, WHITE, mid, row[3])
+        self.draw_text("Coins: " + str(p.coins), 24, WHITE, mid, row[4])
+
+        # right side of screen
+        live_total = self.total_score + self.level_score()
+        self.draw_text("Total:", 24, WHITE, right, row[0])
+        self.draw_text("Score: " + str(live_total), 24, WHITE, right, row[1])
+        self.draw_text("Best: " + str(max(self.total_high, live_total)), 24, WHITE, right, row[2])
+        self.draw_text("Deaths: " + str(self.total_deaths + self.level_deaths), 24, WHITE, right, row[3])
+        self.draw_text("Coins: " + str(self.total_coins + p.coins), 24, WHITE, right, row[4])
+
         pg.display.flip()
 
 

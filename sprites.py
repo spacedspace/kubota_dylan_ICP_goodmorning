@@ -32,15 +32,21 @@ def collide_with_walls(sprite, group, dir):
         # checks to see if we've collided with hit_rects
         hits = pg.sprite.spritecollide(sprite, group, False, collide_hit_rect)
         if hits:
+            wall = hits[0]
+            landed = False
             # actually checks if we are on top or bottom of the wall
-            if hits[0].rect.centery > sprite.hit_rect.centery:
+            if wall.rect.centery > sprite.hit_rect.centery:
                 # reposition player/sprite to top of the wall
                 sprite.pos.y = hits[0].rect.top - sprite.hit_rect.height / 2
-            elif hits[0].rect.centery < sprite.hit_rect.centery:
+                landed = (sprite.grav_dir == 1)
+            elif wall.rect.centery < sprite.hit_rect.centery:
                 # reposition to bottom of the wall
                 sprite.pos.y = hits[0].rect.bottom + sprite.hit_rect.height / 2
+                landed = (sprite.grav_dir == -1)
             sprite.vel.y = 0
             sprite.hit_rect.centery = sprite.pos.y
+            return landed
+        return False
 
 class Player(Sprite):
     def __init__(self, game, x, y):
@@ -56,9 +62,11 @@ class Player(Sprite):
         self.image.set_colorkey(BLACK)
         # self.image.fill(WHITE)
         self.rect = self.image.get_rect()
-        self.hit_rect = PLAYER_HIT_RECT
         self.vel = vec(0,0)
         self.pos = vec(x*TILESIZE,y*TILESIZE)
+        self.hit_rect = PLAYER_HIT_RECT.copy()
+        self.hit_rect.center = self.pos
+        self.rect.center = self.hit_rect.center
         self.cofric = PLAYER_FRIC
         self.last_update = 0
         self.current_frame = 0
@@ -67,9 +75,6 @@ class Player(Sprite):
         self.has_jump = False
         self.has_dash = False
         self.dashing = False
-        self.has_powerup = False
-        self.has_grav_flip = False
-        self.spawn_pos = vec(self.pos)
         self.jump_was_down = False
         self.grav_dir = 1
         self.flip_par = FLIPS_PER_LEVEL.get(self.game.next_level, DEFAULT_FLIPS)
@@ -85,8 +90,6 @@ class Player(Sprite):
             self.acc.x = -PLAYER_SPEED
         if keys[pg.K_RIGHT] or keys[pg.K_d]:
             self.acc.x = PLAYER_SPEED
-        if keys[pg.K_DOWN] or keys[pg.K_s]:
-            self.acc.y = PLAYER_SPEED
         jump_down = keys[pg.K_SPACE] or keys[pg.K_UP] or keys[pg.K_w]
         fresh_press = jump_down and not self.jump_was_down
         self.jump_was_down = jump_down
@@ -96,35 +99,32 @@ class Player(Sprite):
                 self.double_jump()
         if keys[pg.K_x]:
             self.dash()
+        flip_down = keys[pg.K_c]
+        if flip_down and not self.flip_was_down:
+            self.grav_flip()
+        self.flip_was_down = flip_down
 
 
     def jump(self):
         # checks if player is touching the wall
         # and that it's not already jumping
         # to then decrease player's y val, or jump
-        self.rect.y += 2
+        self.rect.y += 2 * self.grav_dir
         hits = pg.sprite.spritecollide(self, self.game.all_walls, False)
-        self.rect.y -= 2
+        self.rect.y -= 2 * self.grav_dir
         # normal jump/when double jump isn't collected
         if hits and not self.jumping:
             self.game.jump_snd.play()
-            self.vel.y = -PLAYER_JUMP
+            self.vel.y = -PLAYER_JUMP * self.grav_dir
             self.jumping = True
             return True
         return False
 
     def double_jump(self):
         self.game.jump_snd.play()
-        self.vel.y = -PLAYER_JUMP
+        self.vel.y = -PLAYER_JUMP * self.grav_dir
         self.has_jump = False
     
-    def is_jumping(self):
-        # checking to see if the player is falling,
-        # then if it is touching a wall, to return if it is jumping or not
-        hits = pg.sprite.spritecollide(self, self.game.all_walls, False)
-        if hits and self.vel.y == 0:
-            self.jumping = False
-
 
     def dash(self):
         # checking if the dash powerup has been picked up
@@ -156,11 +156,15 @@ class Player(Sprite):
         if now - self.last_update > 350:
             self.last_update = now
             self.current_frame = (self.current_frame + 1) % len(self.idle_frames)
-            bottom = self.rect.bottom
-            self.image = self.idle_frames[self.current_frame]
-            self.image.set_colorkey(BLACK)
-            self.rect = self.image.get_rect()
-            self.rect.bottom = bottom
+        # sets image every frame for when gravity is flipped
+        # lets the player's image flip instantly instead needing up to 350 ms
+        self.image = self.idle_frames[self.current_frame]
+        if self.grav_dir == -1:
+            # only flips image vertically
+            self.image = pg.transform.flip(self.image, False, True)
+        self.image.set_colorkey(BLACK)
+        self.rect = self.image.get_rect()
+        self.rect.center = self.hit_rect.center
 
         
     def load_images(self):
@@ -173,8 +177,7 @@ class Player(Sprite):
         # as well as show animations
         # updates score
         self.animate()
-        self.is_jumping()
-        self.acc = vec(0,PLAYER_GRAVITY)
+        self.acc = vec(0,PLAYER_GRAVITY * self.grav_dir)
         self.get_keys()
         self.acc.x += self.vel.x * PLAYER_FRIC
         self.acc.y += self.vel.y * PLAYER_AIR_FRIC
@@ -182,8 +185,9 @@ class Player(Sprite):
         if self.vel.x < 0.5 and self.vel.x > -0.5:
             self.vel.x = 0
         # caps the player's velocity
-        if self.vel.y > PLAYER_TERMINAL_VEL_Y - 20:
-            self.vel.y = PLAYER_TERMINAL_VEL_Y - 20
+        y_cap = PLAYER_TERMINAL_VEL_Y
+        if self.vel.y * self.grav_dir > y_cap:
+            self.vel.y = y_cap * self.grav_dir
         # exception for player's max horizontal velocity
         # only if they are dashing, which doubles the horizontal terminal velocity
         if self.dashing:
@@ -205,13 +209,12 @@ class Player(Sprite):
                 self.vel.x = PLAYER_TERMINAL_VEL_X
         self.pos += 0.5 * self.acc + self.vel
         hits_coin = pg.sprite.spritecollide(self, self.game.all_coins, True)
-        # when the player collides with a coin, send out particles and increase score/coins
+        # when the player collides with a coin, send out particles and increase coins
         if hits_coin:
             for i in range(10):
                 Particle(self.game, hits_coin[0].x, hits_coin[0].y)
             self.coins += 1
             self.game.pickup_snd.play()
-            self.game.score += 1
         hits_dash = pg.sprite.spritecollide(self, self.game.all_dashes, True)
         # when the player collides with the dash powerup,
         # set has_dash to true
@@ -225,18 +228,25 @@ class Player(Sprite):
         hits_spike = pg.sprite.spritecollide(self, self.game.all_spikes, False)
         # when the player touches a spike, it goes back to the spawn point
         if hits_spike:
-            self.pos = self.spawn_pos.copy()
+            self.game.level_deaths += 1
+            self.game.playing = False
             return
+        hits_feather = pg.sprite.spritecollide(self, self.game.all_feathers, True)
+        # grants an extra flip when the player collides with a feather powerup
+        if hits_feather:
+            self.flips_left += 1
         hits_portal = pg.sprite.spritecollide(self, self.game.all_portals, False)
         # when the player touches a portal, it transfers to the next level 
         if hits_portal:
+            # doesn't give bonus for the select screen
+            if self.game.next_level != "level_select.txt":
+                self.game.complete_level(self.game.next_level)
             self.game.next_level = hits_portal[0].level
             self.game.playing = False
             return
         self.hit_rect.centerx = self.pos.x
         collide_with_walls(self, self.game.all_walls, "x")
         self.hit_rect.centery = self.pos.y
-        before = self.vel.y
         hits_floor = collide_with_walls(self, self.game.all_walls, "y")
         if hits_floor:
             self.jumping = False

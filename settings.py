@@ -5,7 +5,8 @@ HEIGHT = 768
 TITLE =  "Trials"
 TILESIZE = 32
 FPS = 30
-LEVELS = {"1": "level1.txt", "2": "level2.txt", "3": "level3.txt"}
+END_LEVEL = "end.txt"
+LEVELS = {"1": "level1.txt", "2": "level2.txt", "3": "level3.txt", "4": END_LEVEL}
 FLIPS_PER_LEVEL = {"level1.txt": 2, "level2.txt": 2, "level3.txt": 3}
 DEFAULT_FLIPS = 3
 
@@ -23,7 +24,7 @@ YELLOW = (255, 255, 0)
 # player settings
 PLAYER_SPEED = 5
 PLAYER_TERMINAL_VEL_X = 15
-PLAYER_TERMINAL_VEL_Y = PLAYER_TERMINAL_VEL_X + 25
+PLAYER_TERMINAL_VEL_Y = PLAYER_TERMINAL_VEL_X + 5
 PLAYER_DASH_TERMINAL_VEL = PLAYER_TERMINAL_VEL_X * 3
 PLAYER_HIT_RECT = pg.Rect(0,0, TILESIZE - 5, TILESIZE - 5)
 PLAYER_JUMP = 50
