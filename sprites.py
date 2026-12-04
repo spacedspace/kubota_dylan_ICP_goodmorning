@@ -221,7 +221,7 @@ class Player(Sprite):
         # exception for player's max horizontal velocity
         # only if they are dashing, which doubles the horizontal terminal velocity
         if self.dashing:
-            if self.dash_timer.get_delta() < 0.5:
+            if self.dash_timer.get_delta() < 0.3:
                 if self.vel.x < -PLAYER_DASH_TERMINAL_VEL:
                     self.vel.x = -PLAYER_DASH_TERMINAL_VEL
                 if self.vel.x > PLAYER_DASH_TERMINAL_VEL:
