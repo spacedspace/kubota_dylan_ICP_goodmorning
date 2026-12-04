@@ -27,15 +27,17 @@ objects as powerups to use strategically to reach the exit
 
 GOALS: Reach the level exit
 
-RULES: Powerups are single-use unless multiple are collected
+RULES: Powerups are single-use, can't leave boundaries of the level,
+limited number of gravity flips
 
-FEEDBACK: Powerups make sounds when picked up,
+FEEDBACK: Coins/powerups make sounds when picked up,
 powerups also make sounds when used
 
 FREEDOM: Can move around the level, able to jump
 
 MECHANICS: Player can move left, right, and jump
-can use powerups picked up throughout the level
+can use powerups picked up throughout the level,
+can use the gravity flips provided
 
 
 '''
@@ -79,10 +81,15 @@ class Game:
         with open(self.scores_file, "w") as f:
             json.dump({"levels": self.high_scores, "total": self.total_high}, f)
 
-    def level_score(self, with_bonus=False):
+    def level_score(self, with_bonus = False):
+        # cs50.ai helped me with the parameter with_bonus = False
+        # lets level score update live without adding the bonus until the end
         # scoring system
         # 100 per coin, -50 per death
         s = self.player.coins * 100 - self.level_deaths * 50
+        # bonus only added when the level is completed since
+        # level score is updated live, and you can't have bonuses for flips
+        # unused when you might still use them
         if with_bonus:
             # bonus 50 per flip not used
             s += self.player.flips_left * 50
@@ -92,7 +99,8 @@ class Game:
     def complete_level(self, level):
         # what happens when the player exits a level through a portal
         # adds stats to the totals/saves new bests
-        final = self.level_score(with_bonus=True)
+        # adds bonus alongside the level score already
+        final = self.level_score(with_bonus = True)
         self.total_score += final
         self.total_coins += self.player.coins
         self.total_deaths += self.level_deaths
@@ -161,7 +169,8 @@ class Game:
                     FeatherPowerup(self, col, row)
 
                 # portal
-                # the dict LEVELS lets the portal instantiate the correct level based on the dict 
+                # the dict LEVELS lets the portal lead to the correct next level based on
+                # whatever is currently loaded, faciliated by the dict
                 if tile in LEVELS:
                     Portal(self, col, row, LEVELS[tile])
 
@@ -231,7 +240,7 @@ class Game:
             # skips the rest of draw()
             return
 
-        if self.next_level == END_LEVEL:
+        elif self.next_level == END_LEVEL:
             # draws the totals when on END_LEVEL
             mid = WIDTH/2
             v_mid = HEIGHT/2
@@ -248,6 +257,15 @@ class Game:
             pg.display.flip()
             # skips the rest of draw()
             return
+        
+        elif self.next_level == "level1.txt":
+            self.draw_text("Try pressing jump in the air", 18, WHITE, WIDTH/4, HEIGHT/3)
+            self.draw_text(" after collecting that red thing...", 18, WHITE, WIDTH/4, HEIGHT/3 + 20)
+            self.draw_text("Hmm I wonder what c does...", 18, WHITE, WIDTH * (3/4), HEIGHT/3)
+        
+        elif self.next_level == "level2.txt":
+            self.draw_text("Try pressing x", 18, WHITE, WIDTH/4, HEIGHT/3)
+            self.draw_text(" after collecting that blue thing...", 18, WHITE, WIDTH/4, HEIGHT/3 + 20)
 
 
         self.all_sprites.draw(self.screen)

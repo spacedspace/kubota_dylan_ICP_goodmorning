@@ -102,7 +102,7 @@ class Player(Sprite):
             self.acc.x = -PLAYER_SPEED
         if keys[pg.K_RIGHT] or keys[pg.K_d]:
             self.acc.x = PLAYER_SPEED
-        jump_down = keys[pg.K_SPACE] or keys[pg.K_UP] or keys[pg.K_w]
+        jump_down = keys[pg.K_UP] or keys[pg.K_w] or keys[pg.K_SPACE]
         # fresh_press makes sure holding jump while on the ground
         # doesn't make you use your double jump
         fresh_press = jump_down and not self.jump_was_down
@@ -116,7 +116,7 @@ class Player(Sprite):
         if keys[pg.K_x]:
             self.dash()
         # same logic, only fires once per press
-        flip_down = keys[pg.K_c]
+        flip_down = keys[pg.K_c] or keys[pg.K_RSHIFT]
         if flip_down and not self.flip_was_down:
             self.grav_flip()
         self.flip_was_down = flip_down
@@ -220,23 +220,25 @@ class Player(Sprite):
             self.vel.y = y_cap * self.grav_dir
         # exception for player's max horizontal velocity
         # only if they are dashing, which doubles the horizontal terminal velocity
+        dash_cap = PLAYER_DASH_TERMINAL_VEL
+        x_cap = PLAYER_TERMINAL_VEL_X
         if self.dashing:
             if self.dash_timer.get_delta() < 0.3:
-                if self.vel.x < -PLAYER_DASH_TERMINAL_VEL:
-                    self.vel.x = -PLAYER_DASH_TERMINAL_VEL
-                if self.vel.x > PLAYER_DASH_TERMINAL_VEL:
-                    self.vel.x = PLAYER_DASH_TERMINAL_VEL
+                if self.vel.x < -dash_cap:
+                    self.vel.x = -dash_cap
+                if self.vel.x > dash_cap:
+                    self.vel.x = dash_cap
             else:
-                if self.vel.x < -PLAYER_TERMINAL_VEL_X:
-                    self.vel.x = -PLAYER_TERMINAL_VEL_X
-                if self.vel.x > PLAYER_TERMINAL_VEL_X:
-                    self.vel.x = PLAYER_TERMINAL_VEL_X
+                if self.vel.x < -x_cap:
+                    self.vel.x = -x_cap
+                if self.vel.x > x_cap:
+                    self.vel.x = x_cap
                 self.dashing = False
         else:
-            if self.vel.x < -PLAYER_TERMINAL_VEL_X:
-                self.vel.x = -PLAYER_TERMINAL_VEL_X
-            if self.vel.x > PLAYER_TERMINAL_VEL_X:
-                self.vel.x = PLAYER_TERMINAL_VEL_X
+            if self.vel.x < -x_cap:
+                self.vel.x = -x_cap
+            if self.vel.x > x_cap:
+                self.vel.x = x_cap
         self.pos += 0.5 * self.acc + self.vel
         hits_coin = pg.sprite.spritecollide(self, self.game.all_coins, True)
         # when the player collides with a coin, send out particles and increase coins
@@ -250,11 +252,13 @@ class Player(Sprite):
         # set has_dash to true
         if hits_dash:
             self.has_dash = True
+            self.game.pickup_snd.play()
         hits_jump = pg.sprite.spritecollide(self, self.game.all_jumps, True)
         # when player collides with the double jump,
         # set has_jump to true
         if hits_jump:
             self.has_jump = True
+            self.game.pickup_snd.play()
         hits_spike = pg.sprite.spritecollide(self, self.game.all_spikes, False)
         # when the player touches a spike, it goes back to the spawn point
         if hits_spike:
@@ -266,6 +270,7 @@ class Player(Sprite):
         # grants an extra flip when the player collides with a feather powerup
         if hits_feather:
             self.flips_left += 1
+            self.game.pickup_snd.play()
         hits_portal = pg.sprite.spritecollide(self, self.game.all_portals, False)
         # when the player touches a portal, it transfers to the next level
         # and saves stats
